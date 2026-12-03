@@ -1,8 +1,10 @@
-from fastapi import FastAPI, HTTPException
+from sqlalchemy import select
+from fastapi import FastAPI, HTTPException, File, UploadFile, Form, Depends
 from src.schemas import PostCreate, PostRespose
-from src.db import Post, create_db_and_tables, create_async_engine
+from src.db import Post, create_db_and_tables, create_async_engine, get_async_session
 from sqlalchemy.ext.asyncio import AsyncSession 
 from contextlib import asynccontextmanager
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -11,53 +13,42 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-text_posts = {
-    1: {
-        "title": "Getting Started with React",
-        "content": "Learn the fundamentals of components, props, and state management to build modern web interfaces."
-    },
-    2: {
-        "title": "Top 5 Street Foods in Mumbai",
-        "content": "From spicy Vada Pav to tangy Sev Puri, explore the iconic flavours that define Mumbai's street food scene."
-    },
-    3: {
-        "title": "Quarterly Project Update",
-        "content": "The backend migration is complete, and API response times have improved by 35% across all endpoints."
-    },
-    4: {
-        "title": "Monsoon Travel Checklist",
-        "content": "Pack waterproof footwear, a sturdy umbrella, quick-dry clothing, and zip-lock pouches for electronics."
-    },
-    5: {
-        "title": "Understanding UPI Autopay",
-        "content": "Set up recurring mandates for utility bills, OTT subscriptions, and SIP investments seamlessly."
+
+@app.post("/upload")
+async def upload_file(
+    file: UploadFile = File(...),
+    caption: str = Form(""),
+    session: AsyncSession = Depends(get_async_session)
+):
+    post = Post(
+        caption=caption,
+        url="dummy-url",
+        file_type="dummy-type",
+        file_name="dummy-name"
+    )
+    session.add(post)
+    await session.commit()
+    await session.refresh(post)
+    return post
+
+@app.get("/feed")
+async def get_feed(
+        session: AsyncSession = Depends(get_async_session)
+):
+    result = await session.execute(select(Post).order_by(Post.created_at.desc()))
+    posts = [row[0] for row in result.all()]
+
+    posts_data = []
+    for post in posts:
+        posts_data.append({
+            "id": str(post.id),
+            "caption": post.caption,
+            "url": post.url,
+            "file_type": post.file_type,
+            "file_name": post.file_name,
+            "created_at": post.created_at
+        })     
+
+    return {
+        "posts": posts_data
     }
-}
-
-@app.get('/hello-world')
-def  hello_world():
-    return { "message": "Hello World!" }
-
-
-@app.get("/posts")
-def get_all_posts(limit: int = None) -> list[PostRespose]:
-    if limit:
-        return list(text_posts.values())[:limit]
-    return list(text_posts.values())
-
-
-@app.get("/posts/{id}")
-def get_post_by_id(id: str) -> PostRespose:
-    if id not in text_posts:
-        raise HTTPException(status_code=404, detail="Post not found!")
-
-    return text_posts.get(id)
-
-
-@app.post("/posts")
-def create_post(post: PostCreate) -> PostRespose:
-    new_post= { "title": post.title, "content": post.content }
-    text_posts[max(text_posts.keys()) + 1] = new_post
-    return new_post
-
-
