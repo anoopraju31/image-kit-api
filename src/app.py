@@ -4,7 +4,10 @@ from src.schemas import PostCreate, PostRespose
 from src.db import Post, create_db_and_tables, create_async_engine, get_async_session
 from sqlalchemy.ext.asyncio import AsyncSession 
 from contextlib import asynccontextmanager
-
+from src.images import imageKit
+import os
+import shutil
+import tempfile
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -20,20 +23,45 @@ async def upload_file(
     caption: str = Form(""),
     session: AsyncSession = Depends(get_async_session)
 ):
-    post = Post(
-        caption=caption,
-        url="dummy-url",
-        file_type="dummy-type",
-        file_name="dummy-name"
-    )
-    session.add(post)
-    await session.commit()
-    await session.refresh(post)
-    return post
+    temp_file_path = None
+
+    try:
+        suffix = os.path.splitext(file.filename or "")[1]
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
+            temp_file_path = temp_file.name
+            shutil.copyfileobj(file.file, temp_file)
+
+        with open(temp_file_path, "rb") as upload_f:
+            upload_result = imageKit.files.upload(
+                file=upload_f,
+                file_name=file.filename or "upload",
+                use_unique_file_name=True,
+                tags=["backend-upload"],
+            )
+
+        post = Post(
+            caption=caption,
+            url=upload_result.url,
+            file_type="video" if (file.content_type or "").startswith("video/") else "image",
+            file_name=upload_result.name,
+        )
+        session.add(post)
+        await session.commit()
+        await session.refresh(post)
+        return post
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+        
+    finally:
+        if temp_file_path and os.path.exists(temp_file_path):
+            os.unlink(temp_file_path)
+        file.file.close()
+
 
 @app.get("/feed")
 async def get_feed(
-        session: AsyncSession = Depends(get_async_session)
+    session: AsyncSession = Depends(get_async_session)
 ):
     result = await session.execute(select(Post).order_by(Post.created_at.desc()))
     posts = [row[0] for row in result.all()]

@@ -1,5 +1,5 @@
 import uvicorn
-from env import port
+from env import PORT
 
 if __name__ == "__main__":
-    uvicorn.run(app="src.app:app", host="0.0.0.0", port=port, reload=True)
+    uvicorn.run(app="src.app:app", host="0.0.0.0", port=PORT, reload=True)
