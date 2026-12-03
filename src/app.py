@@ -1,5 +1,5 @@
 from fastapi import FastAPI, HTTPException
-from src.schemas import PostCreate
+from src.schemas import PostCreate, PostRespose
 
 app = FastAPI()
 
@@ -32,14 +32,14 @@ def  hello_world():
 
 
 @app.get("/posts")
-def get_all_posts(limit: int = None):
+def get_all_posts(limit: int = None) -> list[PostRespose]:
     if limit:
         return list(text_posts.values())[:limit]
-    return text_posts
+    return list(text_posts.values())
 
 
 @app.get("/posts/{id}")
-def get_post_by_id(id: str):
+def get_post_by_id(id: str) -> PostRespose:
     if id not in text_posts:
         raise HTTPException(status_code=404, detail="Post not found!")
 
@@ -47,7 +47,7 @@ def get_post_by_id(id: str):
 
 
 @app.post("/posts")
-def create_post(post: PostCreate):
+def create_post(post: PostCreate) -> PostRespose:
     new_post= { "title": post.title, "content": post.content }
     text_posts[max(text_posts.keys()) + 1] = new_post
     return new_post
