@@ -39,3 +39,11 @@ if not imagekit_url_from_env:
     raise RuntimeError("IMAGEKIT_URL_ENDPOINT is not defined in your .env file.")
     
 IMAGEKIT_URL_ENDPOINT = imagekit_url_from_env
+
+# AUTH
+auth_secret_from_env = os.getenv("AUTH_SECRET")
+
+if not auth_secret_from_env:
+    raise RuntimeError("AUTH_SECRET is not defined in your .env file.")
+
+AUTH_SECRET = auth_secret_from_env
