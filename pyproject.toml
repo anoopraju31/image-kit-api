@@ -10,7 +10,7 @@ requires-python = ">=3.15"
 dependencies = [
     "aiosqlite>=0.22.1",
     "fastapi>=0.165.0",
-    "fastapi-users[sqlqlchemy]>=15.0.5",
+    "fastapi-users[sqlalchemy]>=15.0.5",
     "imagekitio>=5.13.0",
     "python-dotenv>=1.2.4",
     "uvicorn[standard]>=0.55.0",
