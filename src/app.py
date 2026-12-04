@@ -1,5 +1,6 @@
 import uuid
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from fastapi import FastAPI, HTTPException, File, UploadFile, Form, Depends
 from src.schemas import PostCreate, PostRespose, UserRead, UserCreate, UserUpdate
 from src.db import Post, create_db_and_tables, create_async_engine, get_async_session, User
@@ -75,8 +76,10 @@ async def get_feed(
     session: AsyncSession = Depends(get_async_session),
     user: User = Depends(current_active_user),
 ):
-    result = await session.execute(select(Post).order_by(Post.created_at.desc()))
-    posts = [row[0] for row in result.all()]
+    result = await session.execute(
+        select(Post).options(selectinload(Post.user)).order_by(Post.created_at.desc())
+    )
+    posts = result.scalars().all()
     print("posts", posts)
 
     posts_data = []
@@ -90,6 +93,7 @@ async def get_feed(
             "file_name": post.file_name,
             "created_at": post.created_at,
             "is_owner": post.user_id == user.id,
+            "user_email": post.user.email if post.user else None,
         })     
 
     return {
