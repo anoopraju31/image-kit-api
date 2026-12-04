@@ -77,6 +77,7 @@ async def get_feed(
 ):
     result = await session.execute(select(Post).order_by(Post.created_at.desc()))
     posts = [row[0] for row in result.all()]
+    print("posts", posts)
 
     posts_data = []
     for post in posts:
@@ -89,7 +90,6 @@ async def get_feed(
             "file_name": post.file_name,
             "created_at": post.created_at,
             "is_owner": post.user_id == user.id,
-            "user_email": post.user.email     
         })     
 
     return {
